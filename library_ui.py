@@ -4,13 +4,14 @@ from PyQt6.QtWidgets import *
 from PyQt6.QtCore import QTimer
 from core import save,db,DATA,shortcuts
 from operations import task
+from desktop_compat import WPF_LABEL
 from compatibility_profiles import encode_profile,decode_profile,match_profile
 
 def identity(c):
     return {key:c.get(key) or "unknown" for key in ("name","version","developer","arch","sha256")}
 
 def components(parent,f,c,confirmed=()):
-    options=["vcrun2022","directplay","d3dx9_43","dotnet48","corefonts","quartz","lavfilters","dxvk","vkd3d"]
+    options=["vcrun2022","directplay","d3dx9_43","dotnet48","corefonts","arial","times","win10","wpf_desktop","quartz","lavfilters","dxvk","vkd3d"]
     d=QDialog(parent)
     d.setWindowTitle("Установка компонентов")
     box=QVBoxLayout(d)
@@ -19,9 +20,11 @@ def components(parent,f,c,confirmed=()):
     box.addWidget(QLabel("Winetricks может загрузить файлы из интернета.\nПеред изменением существующего префикса будет создан снимок."))
     checks={}
     for name in options:
-        suffix=" · установлен" if name in installed else " · ошибка загрузки DLL" if name in confirmed else " · по импорту" if name in c.get("possible",[]) else ""
-        checks[name]=QCheckBox(name+suffix)
-        checks[name].setChecked(name in confirmed and name not in installed)
+        suffix=" · установлен" if name in installed else ""
+        if name in confirmed:suffix=" · по журналу"
+        elif name in c.get("possible",[]) and name not in installed:suffix=" · рекомендуется"
+        checks[name]=QCheckBox((WPF_LABEL if name=="wpf_desktop" else name)+suffix)
+        checks[name].setChecked(name in confirmed)
         box.addWidget(checks[name])
     b=QPushButton("Установить выбранное")
     b.clicked.connect(d.accept);box.addWidget(b)

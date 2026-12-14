@@ -29,13 +29,30 @@ def inspect(folder):
         issues.append("Выбранный Wine недоступен. Использовать системный Wine.");changes["runner"]=shutil.which("wine")
     if c.get("proton") and (not shutil.which("umu-run") or not Path(c["proton"]).is_dir()):
         issues.append("Для Proton укажите каталог сборки и установите umu-run.")
+    latest=[]
     for log in [folder/"logs/launch.log",*list((folder/"logs").glob("steam-*.log"))[:8]]:
         if log.is_file():
             with log.open("rb") as stream:
-                stream.seek(max(0,log.stat().st_size-65536));tail=stream.read().decode(errors="replace")
+                size=log.stat().st_size
+                offset=0
+                marker=folder/"logs/launch.offset"
+                if log.name=="launch.log" and marker.is_file():
+                    try:
+                        with marker.open() as pos:offset=int(pos.read(32))
+                    except (ValueError,OSError):pass
+                stream.seek(max(0,size-65536,offset if offset<=size else 0))
+                tail=stream.read().decode(errors="replace")
+            if log.name=="launch.log":
+                latest=tail.splitlines()
             logs[log.name]=[line[:400] for line in tail.splitlines() if re.search(r'err:|fatal|error|failed|exception',line,re.I)][-20:]
     from dependency_rules import recommendations
     metadata["Зависимости"]=recommendations(metadata.get("DLL",[]),[line for lines in logs.values() for line in lines])
+    from desktop_compat import requirements, runtime_hints
+    requested=requirements(exe,metadata.get("SHA256"),metadata.get("DLL",[]))
+    problems,actions=runtime_hints(latest,requested)
+    issues.extend(problems)
+    metadata["Профиль совместимости"]=requested
+    metadata["Зависимости"].extend((v,"confirmed") for v in actions)
     if any("import_dll" in s for lines in logs.values() for s in lines):
         issues.append("Ошибка загрузки DLL. Сверьте имя библиотеки в журнале и установите соответствующий компонент через Winetricks.")
     gpu={}

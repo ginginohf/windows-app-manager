@@ -16,6 +16,15 @@ def wrap(folder,config,command):
     for part in ("bin","sbin","lib","lib64"):
         if Path("/"+part).exists():args+=["--symlink","usr/"+part,"/"+part]
     if not config.get("network"):args+=["--unshare-net"]
+    else:
+        # /etc is visible, but Ubuntu points resolv.conf at a file under /run.
+        resolver = Path("/etc/resolv.conf")
+        if resolver.is_symlink():
+            target = resolver.resolve()
+            if target in (Path("/run/systemd/resolve/stub-resolv.conf"),
+                          Path("/run/systemd/resolve/resolv.conf"),
+                          Path("/run/NetworkManager/resolv.conf")) and target.is_file():
+                args += ["--ro-bind", str(target), str(target)]
     if config.get("share_home"):args+=["--bind",str(home),str(home)]
     args+=["--ro-bind",str(game),str(game),"--bind",str(folder),str(folder)]
     for line in config.get("folders","").splitlines():

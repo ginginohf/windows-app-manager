@@ -1,4 +1,5 @@
 import appearance
+from desktop_compat import MISA_FILES, WPF_LABEL
 import sys
 import processes
 from operations import task
@@ -53,11 +54,14 @@ class Window(QMainWindow):
         self.search.textChanged.connect(self.refresh)
         self.items.itemDoubleClicked.connect(self.card)
         self.nav.setCurrentRow(0)
+        self.library_version=db.execute("pragma data_version").fetchone()
         self.live=QTimer(self)
         self.live.timeout.connect(self.update_running)
         self.live.start(4000)
     def update_running(self):
-        if self.nav.currentRow()!=2:return
+        version=db.execute("pragma data_version").fetchone()
+        if self.nav.currentRow()!=2 and version==self.library_version:return
+        self.library_version=version
         current=self.selected()
         self.refresh()
         for i in range(self.items.count()):
@@ -101,6 +105,8 @@ class Window(QMainWindow):
         task(self,"Анализ файла",["analyse",exe],lambda info:self.plan(exe,info))
     def plan(self,exe,info):
         c=dict(info,exe=str(exe),args="",runner=shutil.which("wine") or "wine",game=False)
+        if info.get("sha256") in MISA_FILES and shutil.which("bwrap"):
+            c["sandbox"]=True
         if info.get("arch") and exe.suffix.lower()==".exe":
             from catalog import available
             names={lib.lower() for lib in info.get("imports",[])}
@@ -115,11 +121,23 @@ class Window(QMainWindow):
             if QMessageBox.question(self,"Проверенная конфигурация","Применить ранее сохранённые настройки этого файла?")==QMessageBox.StandardButton.Yes:
                 c.update({k:v for k,v in saved.items() if k in ("runner","graphics","fps","game","hud","gamemode","proton")})
         if not self.edit(c):return
+        if c.get("exe")!=str(exe):
+            self.add(c["exe"])
+            return
+        if c.get("prefix") and (c.get("sandbox") or c.get("selected_dependencies")):
+            raise ValueError("Для изоляции и автоматической установки нужен новый префикс. Оставьте поле пустым.")
         if c.get("sandbox") and not shutil.which("bwrap"):raise ValueError("Установите bubblewrap")
         f=register(c)
+        self.nav.setCurrentRow(0)
+        self.search.clear()
         self.refresh()
         def ready(_):
-            if QMessageBox.question(self,"Первый запуск","Запустить выбранный файл? Wine имеет доступ к файлам пользователя.")==QMessageBox.StandardButton.Yes:self.run(f)
+            if c.get("sandbox"):
+                access="Сеть разрешена." if c.get("network") else "Сеть отключена."
+                access+=" Домашняя папка доступна." if c.get("share_home") else "Домашняя папка ограничена."
+            else:
+                access="Wine имеет доступ к файлам пользователя."
+            if QMessageBox.question(self,"Первый запуск","Запустить выбранный файл? "+access)==QMessageBox.StandardButton.Yes:self.run(f)
         def prepared(_):
             mode=c.get("graphics","auto")
             if mode not in ("dxvk","vkd3d"):return ready(None)
@@ -168,8 +186,16 @@ class Window(QMainWindow):
         form.addRow(details)
         planned={}
         if "prefix" not in c:
+            if c.get("sha256") in MISA_FILES:
+                notice=QLabel("Миса • профиль 2026.10.9.1. OK подтверждает подготовку отмеченных компонентов. "
+                              "Для входа нужна сеть. Разрешите её ниже, если доверяете программе.")
+                notice.setWordWrap(True)
+                form.addRow(notice)
             for dep in c.get("possible",[]):
-                planned[dep]=QCheckBox("Установить "+dep+" через Winetricks (может потребоваться загрузка)")
+                label=WPF_LABEL if dep=="wpf_desktop" else "Установить "+dep+" через Winetricks (возможна загрузка)"
+                planned[dep]=QCheckBox(label)
+                if c.get("sha256") in MISA_FILES and not c.get("proton"):
+                    planned[dep].setChecked(True)
                 form.addRow(planned[dep])
         mode=QComboBox()
         mode.addItems(["auto","wined3d","dxvk","vkd3d"])
@@ -215,6 +241,7 @@ class Window(QMainWindow):
         if any(ch in c["name"] for ch in "\n\r") or not c["name"].strip():raise ValueError("Нужно название")
         if not Path(c["exe"]).is_absolute():raise ValueError("Укажите полный путь к программе")
         if not Path(c["exe"]).is_file():raise ValueError("Файл отсутствует")
+        if c.get("proton") and c.get("sandbox"):raise ValueError("Изоляция Bubblewrap доступна только для Wine")
         if c.get("proton") and c.get("selected_dependencies"):raise ValueError("Дополнительные библиотеки через Winetricks доступны в режиме Wine")
         if c.get("proton") and not shutil.which("umu-run"):raise ValueError("Требуется umu-run")
         if c.get("prefix") and not Path(c["prefix"]).is_absolute():raise ValueError("Нужен абсолютный путь к префиксу")
@@ -251,10 +278,18 @@ class Window(QMainWindow):
                     else:candidate=QFileDialog.getOpenFileName(self,"Выберите программу",str(Path(cfg["prefix"])/"drive_c"),"Windows (*.exe *.EXE)")[0]
                     if not candidate:return
                     def finish(info):
-                        cfg.update(info,exe=candidate,args="")
-                        cfg["installer"]=False
-                        save(f,cfg)
-                        self.refresh()
+                        cfg.update(info,exe=candidate,args="",installer=False)
+                        def complete(found):
+                            if found:cfg["icon"]=str(f/"icon.png")
+                            save(f,cfg)
+                            self.refresh()
+                            self.statusBar().showMessage("Добавлено в библиотеку: "+cfg["name"],10000)
+                            pending=[v for v in info.get("possible",[]) if v not in cfg.get("selected_dependencies",[])]
+                            if pending and not cfg.get("proton") and Path(cfg["prefix"])==f/"prefix":
+                                if QMessageBox.question(self,"Установленная программа",
+                                        "Обнаружены дополнительные рекомендации. Открыть список компонентов?")==QMessageBox.StandardButton.Yes:
+                                    components(self,f,cfg)
+                        task(self,"Значок установленной программы",["icon",candidate,f/"icon.png"],complete)
                     task(self,"Проверка установленного файла",["analyse",candidate],finish)
                 task(self,"Поиск установленных программ",["installed",f],choose)
         QTimer.singleShot(1500,poll)

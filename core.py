@@ -67,7 +67,7 @@ def save(f,c):
         cmd=shlex.join(command)
     else:cmd=shlex.join(command)
     script=f/"launch.sh"
-    script.write_text("#!/bin/sh\nset -eu\n[ \"$(id -u)\" != 0 ] || exit 1\ncd "+shlex.quote(str(exe.parent))+"\nexec "+cmd+" >>"+shlex.quote(str(f/"logs"/"launch.log"))+" 2>&1\n")
+    script.write_text("#!/bin/sh\nset -eu\n[ \"$(id -u)\" != 0 ] || exit 1\ncd "+shlex.quote(str(exe.parent))+"\n: >>"+shlex.quote(str(f/"logs"/"launch.log"))+"\nwc -c <"+shlex.quote(str(f/"logs"/"launch.log"))+" >"+shlex.quote(str(f/"logs"/"launch.offset"))+"\nexec "+cmd+" >>"+shlex.quote(str(f/"logs"/"launch.log"))+" 2>&1\n")
     script.chmod(0o755)
     (f/"config.json").write_text(json.dumps(c,ensure_ascii=False,indent=2))
     shortcuts(f,c)
