@@ -21,8 +21,8 @@ Run from the checkout. Building requires dpkg-deb and does not install anything.
 ```sh
 python3 acceptance_offline.py
 ./build.sh
-dpkg-deb --info dist/windows-app-manager_1.0.0_amd64.deb
-dpkg-deb --contents dist/windows-app-manager_1.0.0_amd64.deb
+dpkg-deb --info dist/windows-app-manager_1.0.1_amd64.deb
+dpkg-deb --contents dist/windows-app-manager_1.0.1_amd64.deb
 ```
 
 Install the resulting file with apt to resolve dependencies. Run the application as a regular user. The published checksum applies to the release artifact, not local rebuilds.
@@ -38,3 +38,5 @@ Read the test scripts before starting them. Several expect a dedicated X11 sessi
 - **test_dx.py** and **test_umu.py** use the Direct3D sample in dxcheck.c and require MinGW, working Vulkan and matching DXVK or GE-Proton installations. Check fixture paths first.
 
 Avoid attaching unredacted logs, prefixes or databases to public issues.
+
+The offline profile in desktop_compat.py matches verified binaries by digest. Run `python3 test_desktop_compat.py` for rule and isolation tests. On Ubuntu, `python3 test_installed_apps.py` additionally checks the Qt profile, SQLite refresh, candidate ordering and diagnostics against a temporary library.

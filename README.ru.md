@@ -2,11 +2,11 @@
 
 # Windows App Manager
 
-[English](README.md) | **Русский** · [Руководство](docs/USER_GUIDE.ru.md) · [Сборка и тесты](docs/DEVELOPMENT.md) · [MIT](LICENSE)
+[English](README.md) | **Русский** · [Руководство](docs/USER_GUIDE.ru.md) · [Сборка и тесты](docs/DEVELOPMENT.md) · [Изменения](CHANGELOG.md) · [MIT](LICENSE)
 
 **Запускайте Windows-программы прямо из меню KDE.** Для каждой игры можно выбрать свою версию Wine, установить библиотеки и сохранить рабочее окружение перед обновлением.
 
-[Скачать DEB 1.0.0](https://github.com/ginginohf/windows-app-manager/releases/download/v1.0.0/windows-app-manager_1.0.0_amd64.deb) · [SHA-256](https://github.com/ginginohf/windows-app-manager/releases/download/v1.0.0/SHA256SUMS) · [Описание релиза](https://github.com/ginginohf/windows-app-manager/releases/tag/v1.0.0)
+[Скачать DEB 1.0.1](https://github.com/ginginohf/windows-app-manager/releases/download/v1.0.1/windows-app-manager_1.0.1_amd64.deb) · [SHA-256](https://github.com/ginginohf/windows-app-manager/releases/download/v1.0.1/SHA256SUMS) · [Описание релиза](https://github.com/ginginohf/windows-app-manager/releases/tag/v1.0.1)
 
 ![Библиотека приложений в KDE Plasma](docs/screenshots/tiles.png)
 
@@ -15,7 +15,7 @@
 Пакет рассчитан на **amd64 и KDE Plasma**. Скачайте DEB и SHA256SUMS в одну папку, откройте в ней терминал и выполните команду.
 
 ```sh
-sha256sum -c SHA256SUMS && sudo apt install ./windows-app-manager_1.0.0_amd64.deb
+sha256sum -c SHA256SUMS && sudo apt install ./windows-app-manager_1.0.1_amd64.deb
 ```
 
 Откройте **Windows App Manager** в меню KDE. Интерфейс по умолчанию русский. Английский перевод частичный.
