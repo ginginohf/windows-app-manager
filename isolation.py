@@ -31,5 +31,24 @@ def wrap(folder,config,command):
         p=Path(line).resolve(strict=True)
         if p in (home,Path("/")) or not p.is_dir():raise ValueError(str(p))
         args+=["--bind",str(p),str(p)]
-    args+=["--ro-bind-try",str(home/".Xauthority"),str(home/".Xauthority")]
     return args+["--chdir",str(game),"--",*command]
+
+
+def launch_command(folder, config, command):
+    """Select the launching session's Xauthority at run time, including KDE XWayland."""
+    import shlex
+    argv = wrap(folder, config, command)
+    # Insert positional arguments before --chdir, never interpolate app paths into shell code.
+    split = len(argv) - len(command) - 3
+    assert argv[split] == '--chdir'
+    prelude = '''set --
+auth=${XAUTHORITY:-"$HOME/.Xauthority"}
+case "$auth" in
+    "$HOME/.Xauthority"|"/run/user/$(id -u)"/xauth_*)
+        if [ -f "$auth" ] && [ ! -L "$auth" ] && [ "$(stat -c %u -- "$auth")" = "$(id -u)" ] && [ "$(realpath -- "$auth")" = "$auth" ]; then
+            set -- --ro-bind "$auth" /tmp/.wam-xauthority --setenv XAUTHORITY /tmp/.wam-xauthority
+        fi
+        ;;
+esac
+'''
+    return prelude, shlex.join(argv[:split]) + ' "$@" ' + shlex.join(argv[split:])

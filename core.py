@@ -62,12 +62,11 @@ def save(f,c):
     if c.get("fps"): env["DXVK_FRAME_RATE"]=str(c["fps"])
     command=["env","--",*[k+"="+v for k,v in env.items()],*argv,*shlex.split(c["args"])]
     if c.get("sandbox"):
-        from isolation import wrap
-        command=wrap(f,c,command)
-        cmd=shlex.join(command)
-    else:cmd=shlex.join(command)
+        from isolation import launch_command
+        prelude,cmd=launch_command(f,c,command)
+    else:prelude,cmd="",shlex.join(command)
     script=f/"launch.sh"
-    script.write_text("#!/bin/sh\nset -eu\n[ \"$(id -u)\" != 0 ] || exit 1\ncd "+shlex.quote(str(exe.parent))+"\n: >>"+shlex.quote(str(f/"logs"/"launch.log"))+"\nwc -c <"+shlex.quote(str(f/"logs"/"launch.log"))+" >"+shlex.quote(str(f/"logs"/"launch.offset"))+"\nexec "+cmd+" >>"+shlex.quote(str(f/"logs"/"launch.log"))+" 2>&1\n")
+    script.write_text("#!/bin/sh\nset -eu\n[ \"$(id -u)\" != 0 ] || exit 1\ncd "+shlex.quote(str(exe.parent))+"\n: >>"+shlex.quote(str(f/"logs"/"launch.log"))+"\nwc -c <"+shlex.quote(str(f/"logs"/"launch.log"))+" >"+shlex.quote(str(f/"logs"/"launch.offset"))+"\n"+prelude+"exec "+cmd+" >>"+shlex.quote(str(f/"logs"/"launch.log"))+" 2>&1\n")
     script.chmod(0o755)
     (f/"config.json").write_text(json.dumps(c,ensure_ascii=False,indent=2))
     shortcuts(f,c)

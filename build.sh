@@ -14,10 +14,10 @@ printf '%s\n' '#!/bin/sh' 'exec /usr/bin/python3 /usr/lib/windows-app-manager/gu
 chmod +x "$stage/usr/bin/windows-app-manager"
 cat >"$stage/DEBIAN/control" <<META
 Package: windows-app-manager
-Version: 1.0.1
+Version: 1.0.2
 Architecture: amd64
 Maintainer: Local Desktop <desktop@localhost>
 Depends: python3, python3-pyqt6, wine, xdg-user-dirs, binutils, file, msitools, icoutils, python3-pefile, python3-psutil, winetricks
 Description: Native personal Windows application library for KDE
 META
-dpkg-deb --root-owner-group --build "$stage" dist/windows-app-manager_1.0.1_amd64.deb
+dpkg-deb --root-owner-group --build "$stage" dist/windows-app-manager_1.0.2_amd64.deb
