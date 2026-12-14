@@ -6,7 +6,7 @@
 
 **Запускайте Windows-программы прямо из меню KDE.** Для каждой игры можно выбрать свою версию Wine, установить библиотеки и сохранить рабочее окружение перед обновлением.
 
-[Скачать DEB 1.0.1](https://github.com/ginginohf/windows-app-manager/releases/download/v1.0.1/windows-app-manager_1.0.1_amd64.deb) · [SHA-256](https://github.com/ginginohf/windows-app-manager/releases/download/v1.0.1/SHA256SUMS) · [Описание релиза](https://github.com/ginginohf/windows-app-manager/releases/tag/v1.0.1)
+[Скачать DEB 1.0.2](https://github.com/ginginohf/windows-app-manager/releases/download/v1.0.2/windows-app-manager_1.0.2_amd64.deb) · [SHA-256](https://github.com/ginginohf/windows-app-manager/releases/download/v1.0.2/SHA256SUMS) · [Описание релиза](https://github.com/ginginohf/windows-app-manager/releases/tag/v1.0.2)
 
 ![Библиотека приложений в KDE Plasma](docs/screenshots/tiles.png)
 
@@ -15,7 +15,7 @@
 Пакет рассчитан на **amd64 и KDE Plasma**. Скачайте DEB и SHA256SUMS в одну папку, откройте в ней терминал и выполните команду.
 
 ```sh
-sha256sum -c SHA256SUMS && sudo apt install ./windows-app-manager_1.0.1_amd64.deb
+sha256sum -c SHA256SUMS && sudo apt install ./windows-app-manager_1.0.2_amd64.deb
 ```
 
 Откройте **Windows App Manager** в меню KDE. Интерфейс по умолчанию русский. Английский перевод частичный.
@@ -34,7 +34,7 @@ sha256sum -c SHA256SUMS && sudo apt install ./windows-app-manager_1.0.1_amd64.de
 
 Wine имеет доступ к файлам пользователя. Запускайте только проверенные программы. Для собственного префикса Wine под X11 можно ограничить доступ через Bubblewrap. Загрузка компонентов и первая подготовка Proton могут потребовать интернета.
 
-Сценарии релиза проверялись на Ubuntu 26.04, KDE, X11 и NVIDIA. Wayland, AMD, Intel и игры DirectX 12 отдельно не проверялись.
+На Ubuntu 26.04 с NVIDIA проверен доступ к дисплею из Bubblewrap в KDE Wayland через XWayland и в сеансе RDP под X11. AMD, Intel и игры DirectX 12 отдельно не проверялись.
 
 ## Удаление и лицензия
 
