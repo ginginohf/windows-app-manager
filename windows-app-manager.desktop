@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Windows App Manager
+Exec=windows-app-manager %f
+Icon=windows-app-manager
+Categories=Utility;
+Terminal=false
