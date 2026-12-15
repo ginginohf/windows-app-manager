@@ -21,6 +21,8 @@ with tempfile.TemporaryDirectory(prefix="wam-wizard-") as work:
                 app.exit(0)
             else:
                 print(d.text());app.exit(2)
+        elif d and d.windowTitle()=="Расположение диска C":
+            next(b for b in d.findChildren(QPushButton) if b.text()=="Создать здесь").click()
         elif d and d.windowTitle()=="Настройка приложения":
             d.accept()
     timer=QTimer()

@@ -1,4 +1,5 @@
 import appearance
+from location_dialog import choose_location
 from desktop_compat import MISA_FILES, WPF_LABEL
 import sys
 import processes
@@ -127,7 +128,23 @@ class Window(QMainWindow):
         if c.get("prefix") and (c.get("sandbox") or c.get("selected_dependencies")):
             raise ValueError("Для изоляции и автоматической установки нужен новый префикс. Оставьте поле пустым.")
         if c.get("sandbox") and not shutil.which("bwrap"):raise ValueError("Установите bubblewrap")
-        f=register(c)
+        location=None
+        app_id=uuid.uuid4().hex
+        if exe.suffix.lower() in (".exe",".msi"):
+            if c.get("prefix"):
+                drive=Path(c["prefix"])/"drive_c"
+                if not drive.is_dir():
+                    raise ValueError("Укажите готовый префикс с drive_c или оставьте поле пустым для выбора новой папки.")
+                if QMessageBox.question(self,"Расположение диска C",
+                        "Использовать существующий диск C?\n"+str(drive)+"\nПрограмма сможет изменить это окружение.",
+                        QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.Cancel,
+                        QMessageBox.StandardButton.Cancel)!=QMessageBox.StandardButton.Yes:return
+            else:
+                default=Path(pref("library",str(DATA/"apps")))
+                if not default.is_dir():default=DATA/"apps"
+                location=choose_location(self,default,app_id)
+                if location is None:return
+        f=register(c,root=location,app_id=app_id)
         self.nav.setCurrentRow(0)
         self.search.clear()
         self.refresh()
@@ -205,6 +222,7 @@ class Window(QMainWindow):
         for k,label in [("name","Название"),("exe","Программа"),("runner","Wine"),("proton","Proton через UMU"),("args","Аргументы"),("prefix","Wine-префикс"),("fps","Лимит FPS для DXVK")]:
             fields[k]=QLineEdit(str(c.get(k,"")))
             form.addRow(label,fields[k])
+        fields["prefix"].setPlaceholderText("Оставьте пустым, чтобы выбрать папку диска C на следующем шаге")
         isolation=QGroupBox("Ограничить доступ через Bubblewrap (X11)")
         isolation.setCheckable(True)
         isolation.setChecked(c.get("sandbox",False))

@@ -70,10 +70,16 @@ def save(f,c):
     script.chmod(0o755)
     (f/"config.json").write_text(json.dumps(c,ensure_ascii=False,indent=2))
     shortcuts(f,c)
-def register(c):
-    root=Path(pref("library",str(DATA/"apps")))
-    f=root/uuid.uuid4().hex
-    f.mkdir(parents=True)
+def register(c, *, root=None, app_id=None):
+    if root is None:
+        root=Path(pref("library",str(DATA/"apps")))
+        root.mkdir(parents=True,exist_ok=True)
+    elif root==DATA/"apps":
+        root.mkdir(exist_ok=True)
+    app_id=app_id or uuid.uuid4().hex
+    if uuid.UUID(app_id).hex!=app_id:raise ValueError("Неверный идентификатор приложения")
+    f=root/app_id
+    f.mkdir(mode=0o700)
     (f/"logs").mkdir()
     (f/"app").mkdir()
     c.setdefault("prefix",str(f/"prefix"))
