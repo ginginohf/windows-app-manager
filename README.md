@@ -6,7 +6,7 @@
 
 **Launch Windows apps from the KDE menu.** Keep a separate Wine environment for each program, try a different runner for one game and restore a snapshot if an update breaks it.
 
-[Download DEB 1.0.2](https://github.com/ginginohf/windows-app-manager/releases/download/v1.0.2/windows-app-manager_1.0.2_amd64.deb) · [SHA-256](https://github.com/ginginohf/windows-app-manager/releases/download/v1.0.2/SHA256SUMS) · [Release notes](https://github.com/ginginohf/windows-app-manager/releases/tag/v1.0.2)
+[Download DEB 1.1.0](https://github.com/ginginohf/windows-app-manager/releases/download/v1.1.0/windows-app-manager_1.1.0_amd64.deb) · [SHA-256](https://github.com/ginginohf/windows-app-manager/releases/download/v1.1.0/SHA256SUMS) · [Release notes](https://github.com/ginginohf/windows-app-manager/releases/tag/v1.1.0)
 
 ![Windows App Manager with a sample Wine library in KDE Plasma](docs/screenshots/tiles.png)
 
@@ -15,13 +15,14 @@
 Built for **amd64 and KDE Plasma**. Download the DEB and SHA256SUMS to the same folder. Open a terminal there and verify the checksum before installing.
 
 ```sh
-sha256sum -c SHA256SUMS && sudo apt install ./windows-app-manager_1.0.2_amd64.deb
+sha256sum -c SHA256SUMS && sudo apt install ./windows-app-manager_1.1.0_amd64.deb
 ```
 
 Open **Windows App Manager** from the application menu. The default language is Russian. For English, select **Настройки → Язык → English**, click **OK** and restart the manager. Some dialogs remain in Russian.
 
 ## What can you do?
 
+- **Choose where drive C lives.** When adding an EXE or MSI, pick a mounted drive or folder and check available space. Keep the Windows installer on C: to install into the selected location. Existing apps stay where they are.
 - **Install or reuse an app.** Drop an EXE or MSI into the window. For an existing folder, select its main EXE. The original files stay in place.
 - **Launch without the manager.** Create KDE shortcuts and use the Dolphin action for Windows installers. Existing shell scripts and desktop launchers are supported.
 - **Try another runtime.** Switch between Wine builds or launch GE-Proton through a separately installed UMU Launcher. Choose DXVK, VKD3D-Proton or WineD3D for individual apps.

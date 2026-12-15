@@ -6,7 +6,7 @@
 
 **Запускайте Windows-программы прямо из меню KDE.** Для каждой игры можно выбрать свою версию Wine, установить библиотеки и сохранить рабочее окружение перед обновлением.
 
-[Скачать DEB 1.0.2](https://github.com/ginginohf/windows-app-manager/releases/download/v1.0.2/windows-app-manager_1.0.2_amd64.deb) · [SHA-256](https://github.com/ginginohf/windows-app-manager/releases/download/v1.0.2/SHA256SUMS) · [Описание релиза](https://github.com/ginginohf/windows-app-manager/releases/tag/v1.0.2)
+[Скачать DEB 1.1.0](https://github.com/ginginohf/windows-app-manager/releases/download/v1.1.0/windows-app-manager_1.1.0_amd64.deb) · [SHA-256](https://github.com/ginginohf/windows-app-manager/releases/download/v1.1.0/SHA256SUMS) · [Описание релиза](https://github.com/ginginohf/windows-app-manager/releases/tag/v1.1.0)
 
 ![Библиотека приложений в KDE Plasma](docs/screenshots/tiles.png)
 
@@ -15,13 +15,14 @@
 Пакет рассчитан на **amd64 и KDE Plasma**. Скачайте DEB и SHA256SUMS в одну папку, откройте в ней терминал и выполните команду.
 
 ```sh
-sha256sum -c SHA256SUMS && sudo apt install ./windows-app-manager_1.0.2_amd64.deb
+sha256sum -c SHA256SUMS && sudo apt install ./windows-app-manager_1.1.0_amd64.deb
 ```
 
 Откройте **Windows App Manager** в меню KDE. Интерфейс по умолчанию русский. Английский перевод частичный.
 
 ## Возможности
 
+- **Выберите, где создать диск C.** При добавлении EXE или MSI укажите подключённый диск или папку и проверьте свободное место. В установщике Windows оставьте путь на C:. Уже установленные программы останутся на своих местах.
 - **Установка и импорт.** Перетащите EXE или MSI в окно. Для готовой игры выберите основной EXE в её папке. Исходные файлы останутся на месте.
 - **Ярлыки KDE.** Запускайте приложения при закрытом менеджере. Открывайте установщики через контекстное меню Dolphin или добавляйте существующие SH и Desktop.
 - **Wine и Proton.** Выбирайте сборку отдельно для каждой записи. Для GE-Proton нужен UMU Launcher. Доступны DXVK, VKD3D-Proton и WineD3D.

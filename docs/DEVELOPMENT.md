@@ -21,8 +21,8 @@ Run from the checkout. Building requires dpkg-deb and does not install anything.
 ```sh
 python3 acceptance_offline.py
 ./build.sh
-dpkg-deb --info dist/windows-app-manager_1.0.2_amd64.deb
-dpkg-deb --contents dist/windows-app-manager_1.0.2_amd64.deb
+dpkg-deb --info dist/windows-app-manager_1.1.0_amd64.deb
+dpkg-deb --contents dist/windows-app-manager_1.1.0_amd64.deb
 ```
 
 Install the resulting file with apt to resolve dependencies. Run the application as a regular user. The published checksum applies to the release artifact, not local rebuilds.
