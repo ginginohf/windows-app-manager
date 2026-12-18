@@ -11,6 +11,7 @@ def analyse(exe):
     info=dict(name=exe.stem,version="",developer="",arch=machine(exe),imports=[])
     with exe.open("rb") as stream:
         info["sha256"]=hashlib.file_digest(stream,"sha256").hexdigest()
+    setup_metadata=False
     if info["arch"]:
         import pefile
         try:
@@ -20,6 +21,10 @@ def analyse(exe):
                 for group in getattr(pe,"FileInfo",[]):
                     for entry in group:
                         for table in getattr(entry,"StringTable",[]):
+                            for field in (b"FileDescription",b"OriginalFilename",b"ProductName"):
+                                text=table.entries.get(field,b"").decode(errors="replace")
+                                if re.search(r"(?i)\b(setup|installer|installation wizard|установщик)\b",text):
+                                    setup_metadata=True
                             for key,tag in [("name",b"ProductName"),("version",b"ProductVersion"),("developer",b"CompanyName")]:
                                 value=table.entries.get(tag,b"").decode(errors="replace").strip()
                                 if value and value.isprintable():info[key]=value[:240]
@@ -33,7 +38,7 @@ def analyse(exe):
     info["possible"]=[name for name,_ in recommendations(info["imports"],"")]
     for verb in requirements(exe,info["sha256"],info["imports"]):
         if verb not in info["possible"]:info["possible"].append(verb)
-    info["installer"]=info["sha256"]==MISA_SETUP or bool(re.search("setup|install|[.]msi$",exe.name,re.I))
+    info["installer"]=setup_metadata or info["sha256"]==MISA_SETUP or bool(re.search("setup|install|[.]msi$",exe.name,re.I))
     return info
 
 def modify(f,actions):
@@ -67,23 +72,8 @@ def modify(f,actions):
 
 def installed(f):
     cfg=json.loads((f/"config.json").read_text())
-    root=Path(cfg["prefix"])/"drive_c"
-    candidates=[]
-    absolute_root=root.resolve()
-    for p in root.rglob("*"):
-        rel=p.relative_to(root)
-        if p.suffix.lower()!=".exe" or not p.is_file() or not p.resolve().is_relative_to(absolute_root):
-            continue
-        if rel.parts[0].lower()=="windows" or p.name.lower().startswith(("unins","uninstall")):
-            continue
-        parts=[piece.lower() for piece in rel.parts]
-        if "temp" in parts or "windows nt" in parts or "common files" in parts:
-            continue
-        preferred=cfg.get("sha256")==MISA_SETUP and parts[-2:]==["misadesktop","misa.exe"]
-        exact=p.stem.casefold()==cfg["name"].casefold()
-        helper=p.stem.lower() in ("setup","install","update","updater","crashreporter")
-        candidates.append((preferred,exact,not helper,p.stat().st_mtime,str(p)))
-    return [item[-1] for item in sorted(candidates,reverse=True)]
+    from targets import candidates
+    return candidates(cfg,MISA_SETUP)
 
 if __name__=="__main__":
     op,target,*args=sys.argv[1:]

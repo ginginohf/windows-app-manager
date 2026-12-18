@@ -32,7 +32,11 @@ def shortcuts(f,c):
         p=directory/ident
         p.write_text(body)
         p.chmod(0o755)
-def save(f,c):
+def pending(c):
+    return bool(c.get("installer")) or Path(c["exe"]).suffix.lower()==".msi"
+
+def script_text(f,c,guard=True):
+
     exe=Path(c["exe"])
     runner=c["runner"]
     env={"WINEPREFIX":str(c["prefix"]),**c.get("env",{})}
@@ -65,10 +69,32 @@ def save(f,c):
         from isolation import launch_command
         prelude,cmd=launch_command(f,c,command)
     else:prelude,cmd="",shlex.join(command)
+    header='#!/bin/sh\nset -eu\n[ "$(id -u)" != 0 ] || exit 1\n'
+    if guard and pending(c):
+        resume=shlex.join(["/usr/bin/python3",str(Path(__file__).with_name("gui.py")),"--resume",f.name])
+        header+='[ "${1-}" = --confirmed-setup ] || exec '+resume+'\n'
+    return header+"cd "+shlex.quote(str(exe.parent))+"\n: >>"+shlex.quote(str(f/"logs"/"launch.log"))+"\nwc -c <"+shlex.quote(str(f/"logs"/"launch.log"))+" >"+shlex.quote(str(f/"logs"/"launch.offset"))+"\n"+prelude+"exec "+cmd+" >>"+shlex.quote(str(f/"logs"/"launch.log"))+" 2>&1\n"
+
+def write_atomic(path,text,mode):
+    tmp=path.with_name("."+path.name+"-"+uuid.uuid4().hex)
+    try:
+        tmp.write_text(text)
+        tmp.chmod(mode)
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+def protect_legacy(f,c):
     script=f/"launch.sh"
-    script.write_text("#!/bin/sh\nset -eu\n[ \"$(id -u)\" != 0 ] || exit 1\ncd "+shlex.quote(str(exe.parent))+"\n: >>"+shlex.quote(str(f/"logs"/"launch.log"))+"\nwc -c <"+shlex.quote(str(f/"logs"/"launch.log"))+" >"+shlex.quote(str(f/"logs"/"launch.offset"))+"\n"+prelude+"exec "+cmd+" >>"+shlex.quote(str(f/"logs"/"launch.log"))+" 2>&1\n")
-    script.chmod(0o755)
-    (f/"config.json").write_text(json.dumps(c,ensure_ascii=False,indent=2))
+    if pending(c) and script.is_file() and not script.is_symlink():
+        old=script.read_text()
+        if "--confirmed-setup" not in old and old==script_text(f,c,False):
+            write_atomic(script,script_text(f,c),0o755)
+
+def save(f,c):
+    text=script_text(f,c)
+    write_atomic(f/"launch.sh",text,0o755)
+    write_atomic(f/"config.json",json.dumps(c,ensure_ascii=False,indent=2),0o600)
     shortcuts(f,c)
 def register(c, *, root=None, app_id=None):
     if root is None:

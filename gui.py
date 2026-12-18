@@ -21,6 +21,10 @@ class Window(QMainWindow):
         self.resize(960,600)
         self.setAcceptDrops(True)
         self.jobs={}
+        for folder,config in records():
+            try:protect_legacy(folder,config)
+            except (OSError,ValueError,KeyError) as error:
+                self.statusBar().showMessage(str(error))
         self.results={}
         self.background=[]
         base=QWidget()
@@ -154,7 +158,8 @@ class Window(QMainWindow):
                 access+=" Домашняя папка доступна." if c.get("share_home") else "Домашняя папка ограничена."
             else:
                 access="Wine имеет доступ к файлам пользователя."
-            if QMessageBox.question(self,"Первый запуск","Запустить выбранный файл? "+access)==QMessageBox.StandardButton.Yes:self.run(f)
+            prompt="Запустить установщик? После установки выберите EXE программы. " if pending(c) else "Запустить выбранный файл? "
+            if QMessageBox.question(self,"Первый запуск",prompt+access)==QMessageBox.StandardButton.Yes:self.run(f,confirmed=True)
         def prepared(_):
             mode=c.get("graphics","auto")
             if mode not in ("dxvk","vkd3d"):return ready(None)
@@ -238,7 +243,12 @@ class Window(QMainWindow):
         form.addRow(isolation)
         checks={}
         for k,label in [("installer","Установщик"),("game","Игра"),("gamemode","GameMode"),("hud","MangoHud")]:
+            if k=="installer":
+                label="Установщик — после установки выбрать EXE для запуска"
             b=QCheckBox(label)
+            if k=="installer" and Path(c["exe"]).suffix.lower()==".msi":
+                b.setEnabled(False)
+                c[k]=True
             b.setChecked(c.get(k,False))
             if k in ("hud","gamemode"):b.setEnabled(bool(shutil.which("mangohud" if k=="hud" else "gamemoderun")))
             form.addRow(b)
@@ -271,10 +281,89 @@ class Window(QMainWindow):
     def launch(self):
         f=self.selected()
         if f:self.run(f)
-    def run(self,f):
+    def resume(self,ident):
+        for folder,c in records():
+            if folder.name==ident and pending(c):
+                self.run(folder)
+                return
+        QMessageBox.information(self,"Запуск","Запись изменилась. Выберите приложение в библиотеке.")
+
+    def resolve_target(self,f,launch=False,failed=False):
+        from targets import drive
+        cfg=json.loads((f/"config.json").read_text())
+        def current():
+            if f in self.jobs or processes.members(f) or json.loads((f/"config.json").read_text())!=cfg:
+                raise ValueError("Приложение запущено или настройки изменились. Повторите выбор после закрытия.")
+        def choose(paths):
+            current()
+            manual="Выбрать другой EXE на диске…"
+            retry="Запустить установщик…"
+            options=paths+[manual]
+            if pending(cfg) and Path(cfg["exe"]).is_file():options.append(retry)
+            title="Установка завершилась с ошибкой. " if failed else ""
+            selection,ok=QInputDialog.getItem(self,"Выбор программы",title+
+                "Выберите установленный лаунчер или игру. Отмена сохранит текущие настройки.",
+                options,0,False)
+            if not ok:return
+            if selection==retry:
+                if QMessageBox.question(self,"Установка",
+                        "Запустить установщик? Он может изменить уже установленную программу.\n"+cfg["exe"],
+                        QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.Cancel,
+                        QMessageBox.StandardButton.Cancel)==QMessageBox.StandardButton.Yes:
+                    current()
+                    self.run(f,confirmed=True)
+                return
+            if selection==manual:
+                selection=QFileDialog.getOpenFileName(self,"Выберите программу",str(drive(cfg)),"Windows (*.exe *.EXE)")[0]
+            if not selection:return
+            exe=Path(selection)
+            if not exe.is_file() or exe.suffix.lower()!=".exe":
+                raise ValueError("Файл EXE недоступен")
+            if pending(cfg) and exe.resolve()==Path(cfg["exe"]).resolve():
+                raise ValueError("Выбран исходный установщик. Укажите установленный EXE.")
+            def finish(info):
+                current()
+                if info.get("arch") not in ("x86","x64","ARM64") or (pending(cfg) and cfg.get("sha256") and cfg["sha256"]==info["sha256"]):
+                    raise ValueError("Выберите Windows-программу, отличную от установщика.")
+                if info.get("installer") and QMessageBox.question(self,"Проверка EXE",
+                        "Этот файл похож на установщик. Использовать его как обычную программу?",
+                        QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.Cancel,
+                        QMessageBox.StandardButton.Cancel)!=QMessageBox.StandardButton.Yes:return
+                def complete(found):
+                    current()
+                    backup=f/"logs"/("before-target-"+uuid.uuid4().hex)
+                    backup.mkdir(mode=0o700)
+                    for name in ("config.json","launch.sh","icon.png"):
+                        if (f/name).is_file():shutil.copy2(f/name,backup/name)
+                    new=dict(cfg)
+                    new.update(info)
+                    new.update(name=cfg["name"],exe=str(exe),args="",installer=False)
+                    if found:
+                        icon.replace(f/"icon.png")
+                        new["icon"]=str(f/"icon.png")
+                    save(f,new)
+                    self.refresh()
+                    self.statusBar().showMessage("Сохранён файл запуска: "+str(exe),10000)
+                    if launch:
+                        self.run(f)
+                    elif not new.get("proton") and Path(new["prefix"])==f/"prefix" and any(
+                            v not in new.get("selected_dependencies",[]) for v in info.get("possible",[])):
+                        if QMessageBox.question(self,"Установленная программа","Открыть рекомендации по компонентам?")==QMessageBox.StandardButton.Yes:
+                            components(self,f,new)
+                icon=f/"logs"/("target-"+uuid.uuid4().hex+".png")
+                task(self,"Значок установленной программы",["icon",exe,icon],complete)
+            task(self,"Проверка установленного файла",["analyse",exe],finish)
+        task(self,"Поиск установленных программ",["installed",f],choose)
+
+    def run(self,f,confirmed=False):
         if f in self.jobs or processes.members(f):return
         started=(f/"config.json").read_bytes()
-        proc=subprocess.Popen([str(f/"launch.sh")],start_new_session=True)
+        cfg=json.loads(started)
+        if not confirmed and (pending(cfg) or (Path(cfg["exe"]).suffix.lower()==".exe" and not Path(cfg["exe"]).is_file())):
+            return self.resolve_target(f,launch=True)
+        args=[str(f/"launch.sh")]
+        if pending(cfg):args.append("--confirmed-setup")
+        proc=subprocess.Popen(args,start_new_session=True)
         self.jobs[f]=proc
         def poll():
             if proc.poll() is None:QTimer.singleShot(1500,poll);return
@@ -286,30 +375,11 @@ class Window(QMainWindow):
             self.refresh()
             self.statusBar().showMessage("Код выхода "+str(proc.returncode)+" · "+str(f/"logs"/"launch.log"))
             cfg=json.loads((f/"config.json").read_text())
-            if proc.returncode:
+            if (f/"config.json").read_bytes()!=started:return
+            if pending(cfg):
+                self.resolve_target(f,failed=bool(proc.returncode))
+            elif proc.returncode:
                 if QMessageBox.question(self,"Ошибка запуска","Выполнить диагностику?")==QMessageBox.StandardButton.Yes:diagnose(self,f)
-            elif cfg.get("installer"):
-                def choose(paths):
-                    if paths:
-                        candidate,ok=QInputDialog.getItem(self,"После установки","Выберите файл для запуска",paths,0,False)
-                        if not ok:return
-                    else:candidate=QFileDialog.getOpenFileName(self,"Выберите программу",str(Path(cfg["prefix"])/"drive_c"),"Windows (*.exe *.EXE)")[0]
-                    if not candidate:return
-                    def finish(info):
-                        cfg.update(info,exe=candidate,args="",installer=False)
-                        def complete(found):
-                            if found:cfg["icon"]=str(f/"icon.png")
-                            save(f,cfg)
-                            self.refresh()
-                            self.statusBar().showMessage("Добавлено в библиотеку: "+cfg["name"],10000)
-                            pending=[v for v in info.get("possible",[]) if v not in cfg.get("selected_dependencies",[])]
-                            if pending and not cfg.get("proton") and Path(cfg["prefix"])==f/"prefix":
-                                if QMessageBox.question(self,"Установленная программа",
-                                        "Обнаружены дополнительные рекомендации. Открыть список компонентов?")==QMessageBox.StandardButton.Yes:
-                                    components(self,f,cfg)
-                        task(self,"Значок установленной программы",["icon",candidate,f/"icon.png"],complete)
-                    task(self,"Проверка установленного файла",["analyse",candidate],finish)
-                task(self,"Поиск установленных программ",["installed",f],choose)
         QTimer.singleShot(1500,poll)
     def card(self,*args):
         f=self.selected()
@@ -333,6 +403,7 @@ class Window(QMainWindow):
         def configure():
             edited=dict(c)
             if not self.edit(edited):return
+            if json.loads((f/"config.json").read_text())!=c:raise ValueError("Настройки изменились. Откройте карточку заново.")
             if processes.members(f):raise ValueError("Закройте приложение перед изменением настроек")
             def commit(_):
                 save(f,edited)
@@ -364,7 +435,8 @@ class Window(QMainWindow):
             button("Открыть диск C",lambda:subprocess.Popen(["xdg-open",str(Path(c["prefix"])/"drive_c")]))
         button("Сменить значок",replace_icon)
         button("Настройки",configure)
-        button("Запустить",lambda:self.run(f))
+        button("Запустить",lambda:(d.accept(),self.run(f)))
+        button("Выбрать установленный EXE",lambda:(d.accept(),self.resolve_target(f)))
         button("Открыть каталог конфигурации и журналов",lambda:subprocess.Popen(["xdg-open",str(f)]))
         for name in ("winecfg","regedit","winetricks"):button(name,lambda _,n=name:tool(n))
         button("Восстановить скрипт и ярлыки",lambda:save(f,c))
@@ -412,6 +484,7 @@ def main():
     def error(kind,value,tb):QMessageBox.warning(None,"Ошибка",str(value))
     sys.excepthook=error
     w=Window();w.show()
-    if len(sys.argv)>1:QTimer.singleShot(0,lambda:w.add(sys.argv[1]))
+    if len(sys.argv)==3 and sys.argv[1]=="--resume":QTimer.singleShot(0,lambda:w.resume(sys.argv[2]))
+    elif len(sys.argv)>1:QTimer.singleShot(0,lambda:w.add(sys.argv[1]))
     sys.exit(app.exec())
 if __name__=="__main__":main()
