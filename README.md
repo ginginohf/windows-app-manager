@@ -6,7 +6,7 @@
 
 **Launch Windows apps from the KDE menu.** Keep a separate Wine environment for each program, try a different runner for one game and restore a snapshot if an update breaks it.
 
-[Download DEB 1.1.0](https://github.com/ginginohf/windows-app-manager/releases/download/v1.1.0/windows-app-manager_1.1.0_amd64.deb) · [SHA-256](https://github.com/ginginohf/windows-app-manager/releases/download/v1.1.0/SHA256SUMS) · [Release notes](https://github.com/ginginohf/windows-app-manager/releases/tag/v1.1.0)
+[Download DEB 1.1.1](https://github.com/ginginohf/windows-app-manager/releases/download/v1.1.1/windows-app-manager_1.1.1_amd64.deb) · [SHA-256](https://github.com/ginginohf/windows-app-manager/releases/download/v1.1.1/SHA256SUMS) · [Release notes](https://github.com/ginginohf/windows-app-manager/releases/tag/v1.1.1)
 
 ![Windows App Manager with a sample Wine library in KDE Plasma](docs/screenshots/tiles.png)
 
@@ -15,7 +15,7 @@
 Built for **amd64 and KDE Plasma**. Download the DEB and SHA256SUMS to the same folder. Open a terminal there and verify the checksum before installing.
 
 ```sh
-sha256sum -c SHA256SUMS && sudo apt install ./windows-app-manager_1.1.0_amd64.deb
+sha256sum -c SHA256SUMS && sudo apt install ./windows-app-manager_1.1.1_amd64.deb
 ```
 
 Open **Windows App Manager** from the application menu. The default language is Russian. For English, select **Настройки → Язык → English**, click **OK** and restart the manager. Some dialogs remain in Russian.
